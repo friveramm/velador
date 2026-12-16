@@ -12,10 +12,12 @@ celular                 Google
 
 ## Funciones
 
+- Listas en orden alfabético por título, con sus categorías
 - Buscar por título, autor, director, año o categoría, sin importar tildes
-- Marcar y desmarcar con un toque, con deshacer
+- Marcar y desmarcar con confirmación, y con deshacer
 - Al marcar se pone la fecha y se sincronizan las filas repetidas
-- Filtros por pendientes o vistos, y avance total
+- Filtros con buscador por categoría y por director o autor, filtro por pendientes o vistos, y avance total
+- Funciona sin conexión: los cambios quedan en una cola local y se suben al volver a abrir la app con internet, con la fecha en que se marcaron
 
 ## Estructura
 
@@ -61,7 +63,3 @@ Después de cambiar `api/`, hay que publicar una versión nueva **en el mismo de
 - Hojas `películas` y `libros`, datos desde la fila 5.
 - Repetidas: título + año en películas, título + autor en libros.
 - `onEdit` no se dispara con cambios hechos por un script, por eso la API sincroniza repetidas y fechas ella misma.
-
-## Pendiente
-
-- [ ] Modo offline (cola de cambios sin conexión)
