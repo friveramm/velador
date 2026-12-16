@@ -1,65 +1,48 @@
-# velador ☾
+# velador
 
-PWA para marcar desde el celular las películas vistas y los libros leídos. Los datos viven en dos Google Sheets privados, que siguen siendo la fuente de verdad.
+velador es una aplicación web para llevar la cuenta de películas vistas y libros leídos desde el teléfono. Las listas se guardan en dos hojas de cálculo de Google; la aplicación las consulta y actualiza a través de una API escrita en Apps Script.
 
-```
-celular                 Google
-┌──────────┐  HTTPS   ┌─────────────┐    ┌──────────────────┐
-│   PWA    │ + token  │ Apps Script │───►│ Sheet películas  │
-│ (docs/)  │ ───────► │   (api/)    │    │ Sheet libros     │
-└──────────┘          └─────────────┘    └──────────────────┘
-```
-
-## Funciones
-
-- Listas en orden alfabético por título, con sus categorías
-- Buscar por título, autor, director, año o categoría, sin importar tildes
-- Marcar y desmarcar con confirmación, y con deshacer
-- Al marcar se pone la fecha y se sincronizan las filas repetidas
-- Filtros con buscador por categoría y por director o autor, filtro por pendientes o vistos, y avance total
-- Funciona sin conexión: los cambios quedan en una cola local y se suben al volver a abrir la app con internet, con la fecha en que se marcaron
+Permite buscar y filtrar por categoría, director o autor, y marcar cada título con su fecha. Si un título aparece en varias categorías, se marca en todas. Sin conexión, los cambios quedan guardados en el dispositivo y se envían cuando la aplicación vuelve a tener internet.
 
 ## Estructura
 
-```
-docs/  PWA estática, sin frameworks ni build (publicada con GitHub Pages)
-api/   Apps Script: listar y marcar/desmarcar (desplegado como web app)
-dev/   servidor local con datos de ejemplo
-test/  tests de la API
-```
+- `docs/`: la PWA, en HTML, CSS y JavaScript sin dependencias ni paso de compilación. Se publica con GitHub Pages.
+- `api/`: el script que lee y actualiza las hojas.
+- `dev/`: un servidor local con datos de ejemplo.
+- `test/`: las pruebas de la API.
 
-## Desarrollo
+## Desarrollo local
+
+Requiere una versión reciente de Node.js.
 
 ```sh
-node dev/server.mjs          # imprime la URL, la URL de la API y un token de prueba
-node --test test/*.test.js   # tests
+node dev/server.mjs
 ```
 
-El servidor local corre el mismo `api/Codigo.js` contra datos en memoria. No toca ningún Sheet ni necesita credenciales.
+El servidor muestra en la terminal la dirección de la aplicación y unas credenciales de prueba. Ejecuta el mismo código de `api/` sobre datos en memoria, por lo que no necesita una cuenta de Google.
 
-## Despliegue
+Las pruebas se corren con:
 
-1. Crear un proyecto standalone de Apps Script y subir `api/` con clasp.
-2. En Script Properties definir `TOKEN` (`openssl rand -hex 32`), `ID_PELICULAS` e `ID_LIBROS`.
-3. Ejecutar `probar` desde el editor para autorizar y validar la configuración. Solo lee.
-4. Desplegar como web app: ejecutar como el propietario, acceso para cualquiera.
-5. Publicar `docs/` con GitHub Pages (rama `main`, carpeta `/docs`).
-6. Abrir la PWA e ingresar la URL `/exec` y el token.
+```sh
+node --test test/*.test.js
+```
 
-Después de cambiar `api/`, hay que publicar una versión nueva **en el mismo despliegue** para conservar la URL.
+## Instalación
 
-## Modelo de seguridad
+1. Se crea un proyecto independiente de Apps Script y se sube el contenido de `api/` con clasp.
+2. En las propiedades del script se definen `TOKEN` (por ejemplo, con `openssl rand -hex 32`), `ID_PELICULAS` e `ID_LIBROS`.
+3. Se ejecuta la función `probar` desde el editor, que solicita los permisos y comprueba la configuración sin modificar datos.
+4. Se implementa el script como aplicación web, ejecutada como su propietario y con acceso para cualquier persona. La API rechaza las peticiones que no incluyen el token.
+5. Se publica la carpeta `docs/` con GitHub Pages. Al abrir la aplicación por primera vez se ingresan la URL de la implementación y el token.
 
-- El endpoint es público y exige un token (mínimo 32 caracteres) en cada llamada.
-- El token, los IDs y la URL de la API **no van en el repo**. Los archivos locales con esos datos (`*.local`, `.clasp.json`, `.env*`) están ignorados por git.
-- En el cliente, la URL y el token se guardan en `localStorage`. La PWA solo acepta una URL de Apps Script y su CSP restringe las conexiones a Google.
-- `localStorage` se comparte por origen: cualquier otra página publicada en el mismo dominio podría leerlo. No alojar código de terceros o no confiable en ese origen.
-- La API solo escribe en las columnas A (check) y E (fecha) de filas existentes.
-- El scope de OAuth es `spreadsheets`: el acceso a solo esos dos archivos lo impone el código, no Google. Quien controle la cuenta de Google o pueda editar el proyecto de Apps Script queda fuera de esta protección.
-- Si el token se filtra, se reemplaza en Script Properties y el anterior deja de funcionar de inmediato.
+Para conservar la URL, los cambios posteriores en `api/` se publican como una versión nueva de la misma implementación.
 
-## Acoplamiento con los Sheets
+## Formato de las hojas
 
-- Hojas `películas` y `libros`, datos desde la fila 5.
-- Repetidas: título + año en películas, título + autor en libros.
-- `onEdit` no se dispara con cambios hechos por un script, por eso la API sincroniza repetidas y fechas ella misma.
+La API espera una hoja llamada `películas` y otra llamada `libros`, con datos desde la fila 5 y estas columnas: marca, título, director o autor, año y fecha. Cada categoría empieza con una fila sin casilla que lleva su nombre en la columna del título.
+
+Dos filas corresponden al mismo título cuando coinciden en título y año, en el caso de las películas, o en título y autor, en el de los libros.
+
+## Credenciales
+
+El token, los identificadores de las hojas y la URL de la API son propios de cada instalación y no forman parte del repositorio.
