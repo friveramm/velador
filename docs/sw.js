@@ -1,6 +1,6 @@
 // Solo cachea los archivos de la app (red primero). Nunca toca las llamadas a la API.
 const CACHE = 'velador-v2';
-const ARCHIVOS = ['./', 'index.html', 'styles.css?v=2', 'app.js?v=2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const ARCHIVOS = ['./', 'index.html', 'styles.css?v=2', 'app.js?v=2', 'manifest.webmanifest', 'favicon.svg', 'apple-touch-icon.png', 'icon-luna-192.png', 'icon-luna-512.png', 'icon-luna-maskable.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks =>
   Promise.all(ks.filter(k => k.startsWith('velador-') && k !== CACHE).map(k => caches.delete(k))))));
