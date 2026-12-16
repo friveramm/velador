@@ -9,42 +9,73 @@
   <title>velador</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="app.js?v=2" defer></script>
 </head>
 <body data-fuente="peliculas">
   <section id="config" hidden>
-    <form>
-      <h1>velador ☾</h1>
+    <form novalidate>
+      <h1>velador <svg class="luna" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z"/></svg></h1>
       <p>Se configura una sola vez. Estos datos quedan solo en este dispositivo.</p>
-      <label>URL de la API<input id="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <label>Token<input id="token" type="password" required autocomplete="off"></label>
-      <p id="config-error" class="error" role="alert"></p>
+      <label>URL de la API<input id="url" type="url" required autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Token<input id="token" type="password" required autocomplete="off" spellcheck="false"></label>
+      <p id="config-error" class="error" role="alert" aria-live="polite"></p>
       <button>entrar</button>
     </form>
   </section>
 
   <main id="app" hidden>
+    <a class="saltar" href="#lista">Saltar al contenido</a>
     <header>
+      <button class="abrir-menu" popovertarget="menu" aria-label="más opciones"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+      <h1 class="marca">velador <svg class="luna" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z"/></svg></h1>
       <nav>
         <button data-tab="peliculas">películas</button>
         <button data-tab="libros">libros</button>
       </nav>
-      <input id="buscar" type="search" placeholder="buscar…" autocomplete="off" aria-label="buscar">
+      <div class="progreso">
+        <progress id="barra" max="1" value="0" aria-label="avance"></progress>
+        <span id="avance"></span>
+      </div>
+      <input id="buscar" type="search" placeholder="buscar…" autocomplete="off" spellcheck="false" aria-label="buscar">
       <div class="filtros">
         <button data-filtro="todos">todo</button>
         <button data-filtro="pendientes">pendientes</button>
         <button data-filtro="vistos" id="filtro-vistos">vistas</button>
-        <span id="avance"></span>
+      </div>
+      <div class="selectores">
+        <button data-selector="categoria" aria-haspopup="dialog"></button>
+        <button data-selector="persona" aria-haspopup="dialog"></button>
       </div>
       <p id="estado" role="status"></p>
     </header>
     <ul id="lista"></ul>
-    <footer>
-      <button id="actualizar">actualizar</button>
-      <button id="salir">desconectar</button>
-    </footer>
+    <div id="menu" popover>
+      <button id="actualizar" popovertarget="menu" popovertargetaction="hide">actualizar</button>
+      <button id="salir" popovertarget="menu" popovertargetaction="hide">desconectar</button>
+    </div>
   </main>
+
+  <dialog id="confirmar" aria-labelledby="confirmar-titulo">
+    <form method="dialog">
+      <p class="pregunta"></p>
+      <h2 id="confirmar-titulo"></h2>
+      <p class="detalle"></p>
+      <div class="acciones">
+        <button value="no" autofocus>cancelar</button>
+        <button value="si" id="confirmar-si"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="selector" aria-labelledby="selector-titulo">
+    <div class="selector-cabecera">
+      <h2 id="selector-titulo"></h2>
+      <input type="search" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="opciones"></div>
+    <form method="dialog"><button>cerrar</button></form>
+  </dialog>
 
   <div id="aviso" hidden role="status">
     <span></span><button>deshacer</button>

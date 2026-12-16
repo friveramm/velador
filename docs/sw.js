@@ -1,8 +1,18 @@
 // Solo cachea los archivos de la app (red primero). Nunca toca las llamadas a la API.
-const CACHE = 'velador-v1';
-const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'velador-v2';
+const ARCHIVOS = ['./', 'index.html', 'styles.css?v=2', 'app.js?v=2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks =>
+  Promise.all(ks.filter(k => k.startsWith('velador-') && k !== CACHE).map(k => caches.delete(k))))));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+  const copia = caches.match(e.request);
+  const red = fetch(e.request).then(r => {
+    if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); }
+    return r;
+  });
+  e.waitUntil(red.catch(() => {}));
+  // red primero; si tarda más de 2,5 s o falla, la copia guardada
+  const espera = new Promise(ok => setTimeout(ok, 2500)).then(() => copia).then(r => r || red);
+  e.respondWith(Promise.race([red, espera]).catch(() => copia));
 });
