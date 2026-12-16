@@ -106,3 +106,33 @@ test('clave inexistente o parámetros malos no escriben nada', () => {
   assert.equal(s.llamar({ accion: 'listar', fuente: '__proto__' }).ok, false);
   assert.equal(JSON.stringify(s.celdas), antes);
 });
+
+test('marcado sin conexión: usa el momento en que se marcó', () => {
+  const s = pelis();
+  marcar(s, 'the shining|1980', true, { momento: '2026-01-10T15:00:00.000Z' });
+  assert.equal(s.celdas[1][4].toISOString(), '2026-01-10T15:00:00.000Z');
+  assert.equal(s.celdas[5][4].toISOString(), '2026-01-10T15:00:00.000Z');
+});
+test('momento no le inventa fecha a algo que ya estaba visto sin fecha', () => {
+  const s = montar('películas', [[true, 'M', 'Lang', 1931, '']]);
+  marcar(s, 'm|1931', true, { momento: '2026-01-10T15:00:00.000Z' });
+  assert.equal(s.celdas[0][4], '');
+});
+test('reintentar el mismo envío no cambia la fecha', () => {
+  const s = pelis(), p = { momento: '2026-01-10T15:00:00.000Z' };
+  marcar(s, 'the shining|1980', true, p);
+  const antes = JSON.stringify(s.celdas);
+  marcar(s, 'the shining|1980', true, p);
+  assert.equal(JSON.stringify(s.celdas), antes);
+});
+test('un momento futuro se acota a ahora', () => {
+  const s = pelis();
+  marcar(s, 'the shining|1980', true, { momento: '2999-01-01T00:00:00.000Z' });
+  assert.ok(s.celdas[1][4] <= new Date());
+});
+test('un momento inválido no escribe nada', () => {
+  const s = pelis(), antes = JSON.stringify(s.celdas);
+  assert.equal(marcar(s, 'the shining|1980', true, { momento: 'ayer' }).ok, false);
+  assert.equal(marcar(s, 'the shining|1980', true, { momento: 5 }).ok, false);
+  assert.equal(JSON.stringify(s.celdas), antes);
+});

@@ -67,13 +67,20 @@ function listar(hoja, f) {
   return [...items.values()];
 }
 
-// p.fecha ausente: hoy. p.fecha null: sin fecha. p.fecha ISO: esa fecha (para deshacer).
+// p.fecha ausente: se fecha solo si no estaba visto, con p.momento (cuándo se marcó, quizá sin conexión) o ahora.
+// p.fecha null: sin fecha. p.fecha ISO: esa fecha (para deshacer).
 function marcar(hoja, f, p) {
   if (typeof p.visto !== 'boolean' || typeof p.clave !== 'string') throw new Error('parámetros inválidos');
   let pedida;
   if (typeof p.fecha === 'string') {
     pedida = new Date(p.fecha);
     if (isNaN(pedida)) throw new Error('fecha inválida');
+  }
+  let momento = new Date();
+  if (p.momento !== undefined) {
+    const m = new Date(typeof p.momento === 'string' ? p.momento : NaN);
+    if (isNaN(m)) throw new Error('fecha inválida');
+    if (m < momento) momento = m; // un reloj adelantado no puede fechar en el futuro
   }
   const filas = [];
   leer(hoja).forEach((fila, i) => {
@@ -90,7 +97,7 @@ function marcar(hoja, f, p) {
     if (conFecha) fecha = conFecha.v[4];
     else if (pedida) fecha = pedida;
     else if (p.fecha === null || antes.visto) fecha = ''; // nunca inventar fecha a algo ya visto
-    else fecha = new Date();
+    else fecha = momento;
   }
   hoja.getRangeList(filas.map(x => 'A' + x.n)).setValue(p.visto);
   if (!p.visto) hoja.getRangeList(filas.map(x => 'E' + x.n)).setValue('');
