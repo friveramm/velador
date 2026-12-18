@@ -17,7 +17,9 @@ let recien = null, relojRecien;
 let recomendada = null;   // clave del último título sugerido, resaltado en la lista mientras siga pendiente   // clave recién marcada (unos instantes), para animar solo esa fila
 
 function avisar(texto, conDeshacer) {
-  $('#aviso span').textContent = texto;
+  const span = $('#aviso span'), visible = !$('#aviso').hidden && span.textContent !== texto;
+  span.textContent = texto;
+  if (visible && conMovimiento) span.animate({ opacity: [0, 1], transform: ['translateY(4px)', 'none'] }, { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
   $('#aviso button').hidden = !conDeshacer;
   $('#aviso').hidden = false;
   clearTimeout(relojAviso);

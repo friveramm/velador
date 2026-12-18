@@ -116,10 +116,11 @@ dialog .detalle { margin:8px 0 0; font-size:13px; color:var(--tenue); }
 #confirmar-si:disabled { opacity:.4; cursor:default; }
 
 #aviso { position:fixed; left:16px; right:16px; max-width:600px; margin-inline:auto; bottom:calc(env(safe-area-inset-bottom) + 16px); z-index:2; display:flex; align-items:center; gap:10px; background:var(--texto); color:#fff; border-radius:999px; padding:6px 6px 6px 20px; }
-#aviso:not([hidden]) { animation:sube 300ms var(--suave-salida); }
-@keyframes sube { from { opacity:0; transform:translateY(14px) scale(.97); } }
+#aviso { transition:opacity 450ms var(--ease), transform 450ms var(--suave-salida), visibility 450ms; }
+#aviso[hidden] { display:flex !important; opacity:0; visibility:hidden; pointer-events:none; transform:translateY(14px) scale(.97); }
 #aviso span { flex:1; min-width:0; font-size:15px; overflow-wrap:anywhere; }
-#aviso button { border-color:#ffffff38; }
+#aviso button { border-color:#ffffff38; max-width:120px; overflow:hidden; transition:max-width 320ms var(--suave-salida), opacity 220ms var(--ease), margin 320ms var(--suave-salida), padding 320ms var(--suave-salida), border-width 320ms; }
+#aviso button[hidden] { display:block !important; max-width:0; opacity:0; margin-left:-10px; padding-inline:0; border-width:0; pointer-events:none; }
 
 #config { min-height:100dvh; display:grid; place-items:center; padding:20px; }
 #config form { width:min(400px,100%); display:grid; gap:16px; background:var(--tarjeta); border:1px solid var(--borde); border-radius:28px; padding:32px 24px; }
@@ -154,7 +155,7 @@ dialog .detalle { margin:8px 0 0; font-size:13px; color:var(--tenue); }
   dialog, dialog[open] { transform:none; }
   @starting-style { dialog[open] { transform:none; } }
   #menu:popover-open { animation-name:desvanece; }
-  #aviso:not([hidden]) { animation-name:desvanece; }
+  #aviso, #aviso[hidden] { transform:none; }
   #lista .recien, .recien .check, .recien .check::before, .recien .check::after { animation-name:desvanece; }
   #lista .recien::before, .chispa { display:none; }
   @keyframes desvanece { from { opacity:0; } }
