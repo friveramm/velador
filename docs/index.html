@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest-v2.webmanifest">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=11">
-  <script src="logica.js?v=11" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <link rel="stylesheet" href="styles.css?v=25">
+  <script src="logica.js?v=25" defer></script>
+  <script src="app.js?v=25" defer></script>
 </head>
 <body data-fuente="peliculas">
   <section id="config" hidden>
@@ -77,12 +77,14 @@
   <dialog id="sugerencia" aria-labelledby="sugerencia-titulo">
     <form method="dialog">
       <p class="pregunta"></p>
-      <h2 id="sugerencia-titulo"></h2>
-      <p class="detalle"></p>
-      <p class="detalle seccion-sugerida"></p>
+      <div class="tarjeta-sugerida">
+        <h2 id="sugerencia-titulo"></h2>
+        <p class="detalle"></p>
+        <p class="detalle seccion-sugerida"></p>
+      </div>
       <div class="acciones">
         <button type="button" id="sugerencia-otra">otra</button>
-        <button value="marcar" id="sugerencia-marcar"></button>
+        <button value="ver" id="sugerencia-ver">ver en la lista</button>
       </div>
       <button value="no" class="cerrar">cerrar</button>
     </form>

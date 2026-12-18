@@ -9,10 +9,12 @@ let fuente = localStorage.getItem('velador:fuente') === 'libros' ? 'libros' : 'p
 let filtro = 'todos';
 let ordenHoja = localStorage.getItem('velador:orden') === 'hoja'; // false: alfabético
 let elegido = { categoria: '', persona: '' };
-let items = [], secciones = [];
+let items = [], secciones = [], base = [], derivados = new Map(), nombres = { categoria: [], persona: [] };
 let cola = leerJSON('velador:cola') || [];   // cambios aún no confirmados por la API, en orden
 let subiendo = false, errorSync = '', errorCarga = '';
 let deshacer = null, relojAviso, opAviso = null;
+let recien = null, relojRecien;
+let recomendada = null;   // clave del último título sugerido, resaltado en la lista mientras siga pendiente   // clave recién marcada (unos instantes), para animar solo esa fila
 
 function avisar(texto, conDeshacer) {
   $('#aviso span').textContent = texto;
@@ -58,13 +60,16 @@ const orden = new Intl.Collator('es', { sensitivity: 'base', numeric: true, igno
 
 const plano = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/’/g, "'");
 
-// lo que se ve = último estado conocido del Sheet + cambios en cola
+// lo que se ve = último estado conocido del Sheet + cambios en cola.
+// O(n + q): las operaciones en cola se indexan por clave y el orden alfabético (`base`) se calcula al cargar.
 function vista() {
-  const lista = items.map(base => {
-    const i = { ...base, pendiente: false };
-    for (const op of cola) {
-      if (op.fuente !== fuente || op.clave !== i.clave) continue;
-      i.pendiente = true;
+  const ops = new Map();
+  for (const op of cola) if (op.fuente === fuente) (ops.get(op.clave) || ops.set(op.clave, []).get(op.clave)).push(op);
+  return base.map(b => {
+    const propias = ops.get(b.clave);
+    if (!propias) return b;
+    const i = { ...b, pendiente: true };
+    for (const op of propias) {
       if (!op.visto) i.fecha = null;
       else if (typeof op.fecha === 'string') i.fecha = op.fecha;
       else if (op.fecha === undefined && !i.visto) i.fecha = op.momento;
@@ -72,7 +77,6 @@ function vista() {
     }
     return i;
   });
-  return lista.sort((a, b) => orden.compare(a.titulo, b.titulo));
 }
 
 // Las categorías que se muestran: todas menos la que repite al autor o director.
@@ -87,29 +91,52 @@ const SELECTORES = {
   persona:   { valores: personasDe, nombre: () => TEXTOS[fuente].persona, todas: () => TEXTOS[fuente].todasPersonas },
 };
 
-// Cumple la categoría y el director o autor elegidos (si hay).
-const cumpleSelectores = i => Object.entries(elegido).every(([t, v]) => !v || SELECTORES[t].valores(i).some(x => plano(x) === plano(v)));
+// Se llama cada vez que cambia la lista del Sheet (no en cada repintado). Calcula una sola vez, en O(n·L + m log m):
+// el texto de búsqueda y los conjuntos de categorías y personas de cada título, el orden alfabético y los
+// nombres de los selectores. Así filtrar y buscar quedan en O(1) por título, sin normalizar texto cada vez.
+function fijarItems(lista, secc) {
+  items = lista;
+  secciones = secc;
+  derivados = new Map();
+  const unicos = { categoria: new Map(), persona: new Map() };
+  for (const i of items) {
+    const cats = categoriasDe(i), personas = personasDe(i);
+    derivados.set(i.clave, {
+      busca: plano([i.titulo, i.autor, i.anio, ...i.categorias].join(' ')),
+      cats: new Set(cats.map(plano)),
+      personas: new Set(personas.map(plano)),
+    });
+    for (const [t, valores] of [['categoria', cats], ['persona', personas]])
+      for (const v of valores) if (!unicos[t].has(plano(v))) unicos[t].set(plano(v), v);
+  }
+  nombres = Object.fromEntries(Object.entries(unicos).map(([t, m]) =>
+    [t, [...m].map(([p, nombre]) => ({ nombre, plano: p })).sort((a, b) => orden.compare(a.nombre, b.nombre))]));
+  base = [...items].sort((a, b) => orden.compare(a.titulo, b.titulo));
+}
 
-function nombresDe(tipo) {
-  const unicos = new Map();
-  for (const i of items) for (const v of SELECTORES[tipo].valores(i)) if (!unicos.has(plano(v))) unicos.set(plano(v), v);
-  return [...unicos.values()].sort(orden.compare);
+// Predicado de la categoría y el director o autor elegidos (si hay), con O(1) por título.
+function filtroSelectores() {
+  const c = elegido.categoria && plano(elegido.categoria), p = elegido.persona && plano(elegido.persona);
+  return i => {
+    const d = derivados.get(i.clave);
+    return (!c || d.cats.has(c)) && (!p || d.personas.has(p));
+  };
 }
 
 function pintarSelectores() {
   for (const b of document.querySelectorAll('[data-selector]')) {
-    const t = b.dataset.selector, nombres = nombresDe(t);
-    if (items.length && !nombres.some(n => plano(n) === plano(elegido[t]))) elegido[t] = '';
+    const t = b.dataset.selector, lista = nombres[t];
+    if (items.length && !lista.some(n => n.plano === plano(elegido[t]))) elegido[t] = '';
     b.textContent = elegido[t] || SELECTORES[t].nombre();
     b.classList.toggle('activo', !!elegido[t]);
     b.setAttribute('aria-label', `filtrar por ${SELECTORES[t].nombre()}` + (elegido[t] ? `: ${elegido[t]}` : ''));
-    b.hidden = !nombres.length;
+    b.hidden = !lista.length;
   }
 }
 
 function abrirSelector(tipo) {
   const d = $('#selector'), campo = d.querySelector('input'), caja = d.querySelector('.opciones');
-  const nombres = nombresDe(tipo), s = SELECTORES[tipo];
+  const lista = nombres[tipo], s = SELECTORES[tipo];
   // En las categorías cada opción muestra cuánto va, para ver cuál está más cerca de completarse.
   const avance = new Map();
   if (tipo === 'categoria') for (const i of vista()) for (const v of s.valores(i)) {
@@ -132,12 +159,12 @@ function abrirSelector(tipo) {
       b.append(nombre, cuenta, pista);
     } else b.textContent = texto;
     b.classList.toggle('activo', valor === elegido[tipo]);
-    b.onclick = () => { elegido[tipo] = valor; d.close(); pintar(); scrollTo(0, 0); };
+    b.onclick = () => { elegido[tipo] = valor; d.close(); reiniciar(); pintar(); scrollTo(0, 0); };
     return b;
   };
   const listar = () => {
     const q = plano(campo.value.trim());
-    const hay = nombres.filter(n => plano(n).includes(q)).map(n => opcion(n, n));
+    const hay = lista.filter(n => n.plano.includes(q)).map(n => opcion(n.nombre, n.nombre));
     if (!q) hay.unshift(opcion(s.todas(), ''));
     if (!hay.length) {
       const p = document.createElement('p');
@@ -165,7 +192,112 @@ function estado() {
   $('#estado').textContent = partes.join(' · ');
 }
 
+// Los repintados pedidos en la misma tarea se juntan en uno solo (una acción suele pedir varios).
+let pintarPendiente = false;
 function pintar() {
+  if (pintarPendiente) return;
+  pintarPendiente = true;
+  queueMicrotask(() => { pintarPendiente = false; repintar(); });
+}
+
+// La lista se crea por tramos: al abrir solo las primeras filas y, al acercarse al final, las siguientes.
+// Así crear y maquetar el DOM cuesta O(filas mostradas) y no O(n) en cada repintado.
+const TRAMO = 30;
+let cuantas = TRAMO;   // entradas de la lista que ya están creadas
+let entradas = [];     // la lista completa tal como se vería: filas y encabezados de categoría
+let porSeccion = false;
+// Crea el tramo siguiente un poco antes de llegar al final, para que haya filas que revelar al bajar.
+const observador = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) cargarMas(); }, { rootMargin: '800px 0px' });
+
+// Revelado al bajar: cada fila nace invisible y sube con un rebote suave cuando entra en pantalla.
+// Con movimiento reducido no se oculta nada. Una fila ya revelada no vuelve a animarse al repintar.
+const conMovimiento = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reveladas = new Set();
+const revelador = new IntersectionObserver(es => {
+  es.filter(e => e.isIntersecting).forEach((e, k) => {
+    e.target.style.setProperty('--d', `${Math.min(k, 6) * 70}ms`);   // las que entran juntas, en cascada
+    e.target.classList.add('visible');
+    reveladas.add(e.target.dataset.k);
+    revelador.unobserve(e.target);
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+
+function prepararRevelado(li, k) {
+  if (!conMovimiento) return;
+  li.dataset.k = k;
+  li.classList.add('revelar');
+  if (reveladas.has(k)) li.classList.add('visible', 'ya');
+  else revelador.observe(li);
+}
+
+const PLANTILLA_FILA = document.createElement('template');
+PLANTILLA_FILA.innerHTML = '<li><button><span class="check"></span><span class="info"><span class="titulo"></span><span class="meta"></span><span class="categorias"></span></span></button></li>';
+
+function fila(i) {
+  const li = PLANTILLA_FILA.content.firstElementChild.cloneNode(true), b = li.firstElementChild;
+  const [titulo, meta, categorias] = b.lastElementChild.children;
+  li.dataset.c = i.clave;
+  b.setAttribute('aria-pressed', i.visto);
+  titulo.textContent = i.titulo;
+  if (i.clave === recomendada && !i.visto) {
+    b.classList.add('recomendada');
+    const aviso = document.createElement('span');
+    aviso.className = 'solo-lector';
+    aviso.textContent = ', recomendada';
+    titulo.append(aviso);
+  }
+  meta.textContent = [i.autor, i.anio,
+    i.fecha && new Date(i.fecha).toLocaleDateString('es-CL'),
+    i.pendiente && 'pendiente de subir'].filter(Boolean).join(' · ');
+  // La categoría se omite cuando repite al autor o director; en el orden de la hoja ya la da el encabezado.
+  categorias.textContent = porSeccion ? '' : categoriasDe(i).join(' · ');
+  if (i.clave === recien) {
+    b.classList.add('recien');
+    // chispas que salen del círculo; solo existen en la fila recién marcada
+    b.firstElementChild.append(...Array.from({ length: 8 }, (_, k) => {
+      const c = document.createElement('i');
+      c.className = k % 2 ? 'chispa punto' : 'chispa estrella';
+      c.style.setProperty('--a', `${k * 45 + 20}deg`);
+      c.style.setProperty('--r', `${30 + (k % 3) * 6}px`);
+      c.addEventListener('animationend', () => c.remove(), { once: true });
+      return c;
+    }));
+  }
+  b.onclick = () => confirmar(i);
+  return li;
+}
+
+function crear(e) {
+  let li;
+  if (e.item) li = fila(e.item);
+  else {
+    li = document.createElement('li');
+    li.className = 'seccion';
+    li.textContent = e.encabezado;
+  }
+  prepararRevelado(li, e.k);
+  return li;
+}
+
+function centinela() {
+  const s = document.createElement('li');
+  s.className = 'centinela';
+  s.setAttribute('aria-hidden', 'true');
+  return s;
+}
+
+// Crea el tramo siguiente de la lista (se revela al entrar en pantalla, ver `prepararRevelado`).
+function cargarMas() {
+  const s = $('#lista .centinela');
+  if (!s) return;
+  const nodos = entradas.slice(cuantas, cuantas + TRAMO).map(crear);
+  cuantas += nodos.length;
+  s.before(...nodos);
+  if (cuantas >= entradas.length) s.remove();
+  else { observador.unobserve(s); observador.observe(s); }   // se vuelve a medir: puede seguir a la vista
+}
+
+function repintar() {
   document.body.dataset.fuente = fuente;
   $('#filtro-vistos').textContent = TEXTOS[fuente].vistos;
   $('#orden').textContent = ordenHoja ? 'hoja' : 'A–Z';
@@ -173,7 +305,8 @@ function pintar() {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('activo', b.dataset.tab === fuente));
   document.querySelectorAll('[data-filtro]').forEach(b => b.classList.toggle('activo', b.dataset.filtro === filtro));
   const todos = vista();
-  const alcance = todos.filter(cumpleSelectores);   // el avance sigue la categoría y el director o autor elegidos
+  const cumple = filtroSelectores();
+  const alcance = todos.filter(cumple);   // el avance sigue la categoría y el director o autor elegidos
   const hechos = alcance.filter(i => i.visto).length;
   $('#avance').textContent = alcance.length ? `${hechos} de ${alcance.length}` : '';
   $('#barra').value = alcance.length ? hechos / alcance.length : 0;
@@ -181,60 +314,57 @@ function pintar() {
   pintarSelectores();
 
   const palabras = plano($('#buscar').value).split(/\s+/).filter(Boolean);
-  const visibles = todos.filter(i =>
+  const visibles = alcance.filter(i =>
     (filtro === 'todos' || i.visto === (filtro === 'vistos')) &&
-    cumpleSelectores(i) &&
-    palabras.every(p => plano([i.titulo, i.autor, i.anio, ...i.categorias].join(' ')).includes(p)));
+    palabras.every(p => derivados.get(i.clave).busca.includes(p)));
 
-  const lista = $('#lista');
-  const porSeccion = ordenHoja && secciones.length;
-  const fila = i => {
-    const li = document.createElement('li'), b = document.createElement('button');
-    b.setAttribute('aria-pressed', i.visto);
-    b.innerHTML = '<span class="check"></span><span class="info"><span class="titulo"></span><span class="meta"></span><span class="categorias"></span></span>';
-    b.querySelector('.titulo').textContent = i.titulo;
-    b.querySelector('.meta').textContent = [i.autor, i.anio,
-      i.fecha && new Date(i.fecha).toLocaleDateString('es-CL'),
-      i.pendiente && 'pendiente de subir'].filter(Boolean).join(' · ');
-    // La categoría se omite cuando repite al autor o director; en el orden de la hoja ya la da el encabezado.
-    b.querySelector('.categorias').textContent = porSeccion ? '' : categoriasDe(i).join(' · ');
-    b.onclick = () => confirmar(i);
-    li.append(b);
-    return li;
-  };
+  porSeccion = !!(ordenHoja && secciones.length);
   if (porSeccion) {
     const porClave = new Map(todos.map(i => [i.clave, i])), mostrados = new Set(visibles.map(i => i.clave));
-    lista.replaceChildren(...secciones.flatMap(s => {
+    entradas = secciones.flatMap(s => {
       const propios = s.claves.map(c => porClave.get(c)).filter(Boolean);
       const shown = propios.filter(i => mostrados.has(i.clave));
       if (!shown.length) return [];
-      const h = document.createElement('li');
-      h.className = 'seccion';
-      h.textContent = s.nombre ? `${s.nombre} · ${propios.filter(i => i.visto).length} de ${propios.length}` : '';
-      return [h, ...shown.map(fila)];
-    }));
-  } else lista.replaceChildren(...visibles.map(fila));
+      const titulo = s.nombre ? `${s.nombre} · ${propios.filter(i => i.visto).length} de ${propios.length}` : '';
+      return [{ encabezado: titulo, k: 'h:' + s.nombre }, ...shown.map(item => ({ item, k: s.nombre + '|' + item.clave }))];
+    });
+  } else entradas = visibles.map(item => ({ item, k: item.clave }));
+
+  observador.disconnect();
+  const n = Math.min(Math.max(cuantas, TRAMO), entradas.length);   // un repintado conserva lo ya desplegado
+  cuantas = n;
+  const nodos = entradas.slice(0, n).map(crear);
+  if (n < entradas.length) nodos.push(centinela());
   if (!visibles.length && todos.length) {
     const li = document.createElement('li');
     li.className = 'vacio'; li.textContent = 'nada por aquí';
-    lista.append(li);
+    nodos.push(li);
   }
+  $('#lista').replaceChildren(...nodos);
+  const s = $('#lista .centinela');
+  if (s) observador.observe(s);
 }
 
 let turno = 0;
 async function cargar() {
   const f = fuente, mio = ++turno;
-  items = leerJSON('velador:items:' + f) || [];
-  secciones = leerJSON('velador:secciones:' + f) || [];
+  recomendada = localStorage.getItem('velador:recomendada:' + f);
+  fijarItems(leerJSON('velador:items:' + f) || [], leerJSON('velador:secciones:' + f) || []);
   pintar();
   await subir();
-  for (const x of [f, f === 'libros' ? 'peliculas' : 'libros']) { // la otra también, para tenerla sin conexión
+  // Las dos listas se piden a la vez (la otra, para tenerla sin conexión): tardan lo de la más lenta, no la suma.
+  const pedidas = [f, f === 'libros' ? 'peliculas' : 'libros'].map(x => {
+    const p = api({ accion: 'listar' }, cfg, x);
+    p.catch(() => {});   // el error se atiende al esperarla, abajo
+    return [x, p];
+  });
+  for (const [x, p] of pedidas) {
     try {
-      const r = await api({ accion: 'listar' }, cfg, x);
+      const r = await p;
       if (mio !== turno) return;
       localStorage.setItem('velador:items:' + x, JSON.stringify(r.items));
       localStorage.setItem('velador:secciones:' + x, JSON.stringify(r.secciones || []));
-      if (x === fuente) { items = r.items; secciones = r.secciones || []; errorCarga = ''; }
+      if (x === fuente) { fijarItems(r.items, r.secciones || []); errorCarga = ''; }
     } catch (e) {
       if (mio !== turno) return;
       errorCarga = e.message;
@@ -330,6 +460,11 @@ function confirmar(item) {
 
 function cambiar(item) {
   const antes = { visto: item.visto, fecha: item.fecha };
+  if (!item.visto) {
+    recien = item.clave;
+    clearTimeout(relojRecien);
+    relojRecien = setTimeout(() => { recien = null; }, 700);
+  }
   const op = encolar(item, !item.visto);
   deshacer = () => {
     deshacer = null;
@@ -348,26 +483,52 @@ function cambiar(item) {
 }
 
 let sugeridas = [], actual = 0;
+// La sugerencia mostrada queda resaltada en la lista (y recordada) hasta que se marque o llegue otra.
+function recomendar(clave) {
+  if (recomendada === clave) return;
+  recomendada = clave;
+  localStorage.setItem('velador:recomendada:' + fuente, clave);
+  pintar();
+}
+
+// Lleva a la tarjeta del título: quita la búsqueda y el filtro de estado, despliega la lista hasta ahí y se desplaza.
+function verEnLista(clave) {
+  filtro = 'todos';
+  $('#buscar').value = '';
+  cuantas = TRAMO;
+  repintar();
+  const k = entradas.findIndex(e => e.item && e.item.clave === clave);
+  if (k < 0) return;
+  cuantas = Math.max(cuantas, k + TRAMO);   // y un tramo más abajo, para poder centrar la tarjeta
+  repintar();
+  const fila = [...$('#lista').children].find(li => li.dataset.c === clave);
+  if (!fila) return;
+  // El desplazamiento suave se queda corto en distancias largas: solo se usa cuando la tarjeta está cerca.
+  const cerca = Math.abs(fila.getBoundingClientRect().top - innerHeight / 2) < innerHeight * 3;
+  fila.scrollIntoView({ block: 'center', behavior: conMovimiento && cerca ? 'smooth' : 'auto' });
+}
+
 function pintarSugerencia() {
   const d = $('#sugerencia'), s = sugeridas[actual], hay = !!s;
   d.querySelector('.pregunta').textContent = hay ? 'podría ser' : '';
   d.querySelector('h2').textContent = hay ? s.item.titulo : 'nada por sugerir';
   d.querySelector('.detalle').textContent = hay ? [s.item.autor, s.item.anio].filter(Boolean).join(' · ') : 'no quedan pendientes con estos filtros';
   d.querySelector('.seccion-sugerida').textContent = hay && s.seccion && s.seccion.nombre ? `${s.seccion.nombre} · ${s.seccion.hechos} de ${s.seccion.total}` : '';
-  $('#sugerencia-marcar').hidden = !hay;
-  $('#sugerencia-marcar').textContent = TEXTOS[fuente].si;
+  d.querySelector('.tarjeta-sugerida').classList.toggle('vacia', !hay);
+  $('#sugerencia-ver').hidden = !hay;
   $('#sugerencia-otra').hidden = sugeridas.length < 2;
+  if (hay) recomendar(s.item.clave);
 }
 
 // Sugiere el siguiente pendiente (ver `sugerencias` en logica.js) respetando la categoría y la persona elegidas.
 function abrirSugerencia() {
   const d = $('#sugerencia');
   if (d.open) return;
-  sugeridas = logica.sugerencias(vista(), secciones, cumpleSelectores);
+  sugeridas = logica.sugerencias(vista(), secciones, filtroSelectores());
   actual = 0;
   pintarSugerencia();
   d.returnValue = '';
-  d.onclose = () => { if (d.returnValue === 'marcar' && sugeridas[actual]) confirmar(sugeridas[actual].item); };
+  d.onclose = () => { if (d.returnValue === 'ver' && sugeridas[actual]) verEnLista(sugeridas[actual].item.clave); };
   d.showModal();
 }
 
@@ -405,6 +566,12 @@ function abrirHistorial() {
   d.showModal();
 }
 
+// Al cambiar de pestaña, de orden o de selección la lista empieza de nuevo: primer tramo y todo por revelar.
+function reiniciar() {
+  cuantas = TRAMO;
+  reveladas.clear();
+}
+
 function mostrar() {
   $('#config').hidden = !!cfg;
   $('#app').hidden = !cfg;
@@ -432,17 +599,19 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   localStorage.setItem('velador:fuente', fuente);
   $('#buscar').value = ''; elegido = { categoria: '', persona: '' }; $('#aviso').hidden = true;
   cargar();
+  reiniciar();
 });
-document.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => { filtro = b.dataset.filtro; pintar(); });
+document.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => { filtro = b.dataset.filtro; cuantas = TRAMO; pintar(); });
 $('#orden').onclick = () => {
   ordenHoja = !ordenHoja;
   localStorage.setItem('velador:orden', ordenHoja ? 'hoja' : 'az');
   pintar();
+  reiniciar();
 };
 $('#sugerir').onclick = abrirSugerencia;
 $('#sugerencia-otra').onclick = () => { actual = (actual + 1) % sugeridas.length; pintarSugerencia(); };
 $('#abrir-historial').onclick = abrirHistorial;
-$('#buscar').oninput = pintar;
+$('#buscar').oninput = () => { cuantas = TRAMO; pintar(); };
 // El menú se cierra al deslizar fuera de él (un popover solo se cierra al tocar fuera).
 const cerrarMenu = () => { const m = $('#menu'); if (m.matches(':popover-open')) m.hidePopover(); };
 addEventListener('touchmove', e => { if (!e.target.closest('#menu')) cerrarMenu(); }, { passive: true });
@@ -471,5 +640,7 @@ $('#salir').onclick = () => preguntar({
   Object.keys(localStorage).filter(k => k.startsWith('velador:')).forEach(k => localStorage.removeItem(k));
   location.reload();
 });
+// La animación de la pestaña activa solo corre después del primer pintado.
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('listo')));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 mostrar();
