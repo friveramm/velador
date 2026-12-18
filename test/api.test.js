@@ -45,6 +45,13 @@ test('sin token correcto no entra', () => {
   assert.equal(marcar(s, 'the shining|1980', true, { token: undefined }).ok, false);
   assert.equal(s.celdas[1][0], false);
 });
+test('listar devuelve las categorías con sus títulos en el orden de la hoja', () => {
+  const { secciones } = pelis().llamar({ accion: 'listar' });
+  assert.deepEqual(secciones, [
+    { nombre: 'Terror', claves: ['the shining|1980', 'don\'t look now|1973'] },
+    { nombre: 'Stanley Kubrick', claves: ['the shining|1980', 'the shining|1997'] },
+  ]);
+});
 test('listar agrupa repetidas y junta categorías', () => {
   const { items } = pelis().llamar({ accion: 'listar' });
   assert.equal(items.length, 3);

@@ -19,7 +19,7 @@ function doPost(e) {
     const hoja = SpreadsheetApp.openById(props.getProperty(f.prop)).getSheetByName(f.hoja);
     if (!hoja) throw new Error('no encuentro la hoja ' + f.hoja);
 
-    if (p.accion === 'listar') salida = { items: listar(hoja, f) };
+    if (p.accion === 'listar') salida = listar(hoja, f);
     else if (p.accion === 'marcar') {
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -50,12 +50,14 @@ function leer(hoja) {
 function iso(v) { return v instanceof Date ? v.toISOString() : null; }
 
 function listar(hoja, f) {
-  const items = new Map();
-  let categoria = '';
+  const items = new Map(), secciones = []; // secciones: las categorías con sus claves, en el orden de la hoja
+  let categoria = '', seccion = null;
   for (const fila of leer(hoja)) {
-    if (fila[0] === '' && fila[1] !== '') { categoria = String(fila[1]); continue; }
+    if (fila[0] === '' && fila[1] !== '') { categoria = String(fila[1]); seccion = { nombre: categoria, claves: [] }; secciones.push(seccion); continue; }
     if (!esItem(fila)) continue;
     const clave = claveDe(fila, f);
+    if (!seccion) { seccion = { nombre: '', claves: [] }; secciones.push(seccion); }
+    if (!seccion.claves.includes(clave)) seccion.claves.push(clave);
     if (!items.has(clave)) items.set(clave, {
       clave, titulo: String(fila[1]), autor: String(fila[2]), anio: String(fila[3]),
       visto: false, fecha: null, categorias: [],
@@ -64,7 +66,7 @@ function listar(hoja, f) {
     if (fila[0]) { it.visto = true; it.fecha = it.fecha || iso(fila[4]); }
     if (!it.categorias.includes(categoria)) it.categorias.push(categoria);
   }
-  return [...items.values()];
+  return { items: [...items.values()], secciones };
 }
 
 // p.fecha ausente: se fecha solo si no estaba visto, con p.momento (cuándo se marcó, quizá sin conexión) o ahora.
@@ -118,7 +120,7 @@ function probar() {
     if (!id) throw new Error('Falta ' + f.prop + ' en Script Properties');
     const hoja = SpreadsheetApp.openById(id).getSheetByName(f.hoja);
     if (!hoja) throw new Error('El Sheet de ' + f.prop + ' no tiene la hoja "' + f.hoja + '"');
-    const items = listar(hoja, f);
+    const items = listar(hoja, f).items;
     Logger.log(nombre + ': ' + items.length + ' únicos, ' + items.filter(i => i.visto).length + ' marcados');
   }
   Logger.log('todo bien');
