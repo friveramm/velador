@@ -465,9 +465,15 @@ function cambiar(item) {
     clearTimeout(relojRecien);
     relojRecien = setTimeout(() => { recien = null; }, 700);
   }
+  const eraRecomendada = !item.visto && item.clave === recomendada;
   const op = encolar(item, !item.visto);
+  if (eraRecomendada) {   // al marcar la destacada, pasa a destacarse la siguiente sugerencia
+    const sig = logica.sugerencias(vista(), secciones, filtroSelectores())[0];
+    if (sig) recomendar(sig.item.clave);
+  }
   deshacer = () => {
     deshacer = null;
+    if (eraRecomendada) recomendar(item.clave);
     $('#aviso').hidden = true;
     const enCola = cola.find(x => x.id === op.id);
     if (enCola && !enCola.intentado) {   // nunca salió del teléfono: basta con quitarlo
