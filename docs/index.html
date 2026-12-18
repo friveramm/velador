@@ -92,8 +92,10 @@
 
   <dialog id="historial" aria-labelledby="historial-titulo">
     <h2 id="historial-titulo">historial</h2>
+    <p class="detalle" id="historial-filtro"></p>
     <p class="detalle" id="historial-resumen"></p>
-    <div id="historial-meses"></div>
+    <div id="historial-meses" role="group" aria-label="terminados por mes, últimos 12 meses"></div>
+    <p class="detalle" id="historial-lista"></p>
     <ul id="historial-recientes"></ul>
     <p class="detalle" id="historial-nota"></p>
     <form method="dialog"><button>cerrar</button></form>

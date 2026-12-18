@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s);
 const TEXTOS = {
-  peliculas: { persona: 'director', todasPersonas: 'todos los directores', vistos: 'vistas', marcado: 'vista', desmarcado: 'por ver', preguntaSi: '¿ya la viste?', preguntaNo: '¿la devolvemos a por ver?', si: 'marcar vista' },
-  libros:    { persona: 'autor', todasPersonas: 'todos los autores', vistos: 'leídos', marcado: 'leído', desmarcado: 'por leer', preguntaSi: '¿ya lo leíste?', preguntaNo: '¿lo devolvemos a por leer?', si: 'marcar leído' },
+  peliculas: { persona: 'director', todasPersonas: 'todos los directores', vistos: 'vistas', ultimos: 'últimas vistas', marcado: 'vista', desmarcado: 'por ver', preguntaSi: '¿ya la viste?', preguntaNo: '¿la devolvemos a por ver?', si: 'marcar vista' },
+  libros:    { persona: 'autor', todasPersonas: 'todos los autores', vistos: 'leídos', ultimos: 'últimos leídos', marcado: 'leído', desmarcado: 'por leer', preguntaSi: '¿ya lo leíste?', preguntaNo: '¿lo devolvemos a por leer?', si: 'marcar leído' },
 };
 const leerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let cfg = leerJSON('velador:config');
@@ -535,23 +535,26 @@ function abrirSugerencia() {
 function abrirHistorial() {
   const d = $('#historial');
   if (d.open) return;
-  const h = logica.historial(vista()), t = TEXTOS[fuente];
+  const h = logica.historial(vista().filter(filtroSelectores()), new Date(), 10), t = TEXTOS[fuente];   // solo lo elegido en categoría y director o autor
+  const filtros = [elegido.categoria, elegido.persona].filter(Boolean);
+  $('#historial-filtro').textContent = filtros.join(' · ');
   const fmt = n => n.toLocaleString('es-CL', { maximumFractionDigits: 1 });
   $('#historial-resumen').textContent = h.total
     ? [`${h.esteAnio} ${h.esteAnio === 1 ? t.marcado : t.vistos} en ${h.anio}`, `${h.total} en total`, h.ritmo && `${fmt(h.ritmo)} al mes`].filter(Boolean).join(' · ')
     : `todavía no has marcado nada como ${t.marcado}`;
   const tope = Math.max(1, ...h.meses.map(m => m.n));
   $('#historial-meses').replaceChildren(...h.meses.map(m => {
-    const fila = document.createElement('div'), pista = document.createElement('span'), barra = document.createElement('i');
-    fila.className = 'mes';
-    pista.className = 'pista';
-    barra.style.width = `${m.n / tope * 100}%`;
-    pista.append(barra);
-    const cuenta = document.createElement('b');
+    const col = document.createElement('div'), cuenta = document.createElement('b'), pista = document.createElement('span'), barra = document.createElement('i'), mes = document.createElement('span');
+    col.className = 'mes';
     cuenta.textContent = m.n;
-    fila.append(Object.assign(document.createElement('span'), { textContent: `${m.etiqueta} ${String(m.anio).slice(2)}` }), pista, cuenta);
-    return fila;
+    pista.className = 'pista';
+    barra.style.height = `${m.n / tope * 100}%`;
+    pista.append(barra);
+    mes.textContent = m.etiqueta;
+    col.append(cuenta, pista, mes);
+    return col;
   }));
+  $('#historial-lista').textContent = h.recientes.length ? t.ultimos : '';
   $('#historial-recientes').replaceChildren(...h.recientes.map(i => {
     const li = document.createElement('li'), titulo = document.createElement('span'), fecha = document.createElement('span');
     titulo.textContent = i.titulo;

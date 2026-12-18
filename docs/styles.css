@@ -165,17 +165,26 @@ dialog .detalle { margin:8px 0 0; font-size:13px; color:var(--tenue); }
 .tarjeta-sugerida { margin-top:12px; padding:18px 16px; border:1.5px dashed color-mix(in srgb, var(--fuerte) 55%, transparent); border-radius:20px; background:color-mix(in srgb, var(--suave) 60%, var(--tarjeta)); }
 .tarjeta-sugerida.vacia { border-style:solid; border-color:var(--borde); background:none; }
 .seccion-sugerida { color:var(--fuerte); font-style:italic; }
-.seccion-sugerida:empty, #historial-nota:empty { display:none; }
-#historial { width:min(460px, calc(100vw - 40px)); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; text-align:left; }
+.seccion-sugerida:empty, #historial-nota:empty, #historial-lista:empty, #historial-filtro:empty { display:none; }
+#historial { width:min(460px, calc(100vw - 40px)); max-height:calc(100dvh - 32px); padding:22px 16px 10px; text-align:left; }
+#historial[open] { display:flex; flex-direction:column; }
+#historial > * { flex:none; }
 #historial h2 { text-align:center; }
 #historial .detalle { margin-top:10px; text-align:center; font-size:15px; }
-#historial-meses { display:grid; gap:6px; margin-top:18px; font-size:13px; color:var(--tenue); font-variant-numeric:tabular-nums; }
-.mes { display:grid; grid-template-columns:48px 1fr 24px; align-items:center; gap:10px; }
-.mes .pista { height:8px; border-radius:999px; background:var(--suave); overflow:hidden; }
-.mes .pista i { display:block; height:100%; background:var(--fuerte); border-radius:999px; }
-.mes b { font-weight:normal; text-align:right; color:var(--texto); }
-#historial-recientes { list-style:none; margin:0; padding:16px 0 0; display:grid; gap:2px; }
+#historial .detalle#historial-filtro { margin-top:6px; font-style:italic; font-size:14px; color:var(--fuerte); }
+#historial-meses { display:grid; grid-template-columns:repeat(12, 1fr); gap:4px; margin-top:16px; font-size:11px; color:var(--tenue); font-variant-numeric:tabular-nums; }
+.mes { display:grid; grid-template-rows:auto 40px auto; justify-items:center; gap:3px; min-width:0; }
+.mes b { font-weight:normal; font-size:12px; color:var(--texto); }
+.mes .pista { display:flex; align-items:flex-end; width:min(100%, 14px); border-radius:999px; background:var(--suave); overflow:hidden; }
+.mes .pista i { display:block; width:100%; background:var(--fuerte); border-radius:999px; }
+#historial .detalle#historial-lista { margin:16px 0 0; font-style:italic; font-size:13px; }
+/* Solo la lista de títulos se desplaza; el resumen y «cerrar» quedan siempre a la vista. Las sombras
+   aparecen únicamente cuando hay más contenido arriba o abajo. */
+#historial-recientes { flex:1 1 auto; min-height:72px; list-style:none; margin:6px 0 0; padding:0; display:grid; gap:2px; align-content:start; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--borde) transparent;
+  background:linear-gradient(var(--tarjeta) 30%, transparent) top / 100% 22px no-repeat local, linear-gradient(transparent, var(--tarjeta) 70%) bottom / 100% 22px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--texto) 14%, transparent), transparent) top / 100% 7px no-repeat scroll, linear-gradient(transparent, color-mix(in srgb, var(--texto) 14%, transparent)) bottom / 100% 7px no-repeat scroll; }
+#historial-recientes:empty { display:none; }
 #historial-recientes li { display:flex; justify-content:space-between; gap:12px; padding:.5em .8em; overflow-wrap:anywhere; }
 #historial-recientes .meta { margin:0; flex:none; }
-#historial form { text-align:center; margin-top:12px; }
+#historial form { text-align:center; margin-top:8px; }
 #historial form button { border-color:transparent; color:var(--tenue); }
