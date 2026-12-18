@@ -443,9 +443,14 @@ $('#sugerir').onclick = abrirSugerencia;
 $('#sugerencia-otra').onclick = () => { actual = (actual + 1) % sugeridas.length; pintarSugerencia(); };
 $('#abrir-historial').onclick = abrirHistorial;
 $('#buscar').oninput = pintar;
+// El menú se cierra al deslizar fuera de él (un popover solo se cierra al tocar fuera).
+const cerrarMenu = () => { const m = $('#menu'); if (m.matches(':popover-open')) m.hidePopover(); };
+addEventListener('touchmove', e => { if (!e.target.closest('#menu')) cerrarMenu(); }, { passive: true });
+
 // El encabezado se oculta al bajar y reaparece al subir, para dejar sitio a la lista.
 let ultimoY = 0;
 addEventListener('scroll', () => {
+  cerrarMenu();
   const h = $('header'), y = scrollY, baja = y > ultimoY + 6, sube = y < ultimoY - 6;
   if (baja && y > h.offsetHeight && document.activeElement !== $('#buscar')) { h.classList.add('oculto'); h.inert = true; }
   else if (sube || y <= 0) { h.classList.remove('oculto'); h.inert = false; }
