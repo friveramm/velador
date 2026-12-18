@@ -1,11 +1,10 @@
 // Bichos que cruzan la pantalla por abajo de vez en cuando: una cinta VHS (películas) o un libro (libros).
 // El movimiento lo hace el navegador con una sola animación (Web Animations), sin trabajo por fotograma.
 (function (raiz) {
-  const ESPERA = { primero: 15000, min: 45000, max: 150000 }, VELOCIDAD = 110, ANCHO = 64;
+  const ESPERA = { primero: 10000, siguientes: 40 * 60 * 1000 }, VELOCIDAD = 110, ANCHO = 64;
 
-  // Espera hasta el próximo cruce: aleatoria entre min y max, sesgada hacia valores cortos.
-  const esperar = (azar, primero = false) =>
-    primero ? ESPERA.primero : ESPERA.min + (ESPERA.max - ESPERA.min) * azar() ** (1 / 1.3);
+  // Espera hasta el próximo cruce: 10 s tras abrir la app y 40 min entre uno y otro.
+  const esperar = primero => primero ? ESPERA.primero : ESPERA.siguientes;
 
   // Posición inicial y final (en px) y duración (en ms) de un cruce a velocidad constante.
   const trayecto = (ancho, bicho, velocidad, derecha) => ({
@@ -31,7 +30,7 @@
   function programar() {
     clearTimeout(reloj);
     if (reducido.matches) return;
-    reloj = setTimeout(cruzar, esperar(Math.random, primero));
+    reloj = setTimeout(cruzar, esperar(primero));
     primero = false;
   }
 

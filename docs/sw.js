@@ -1,5 +1,5 @@
 // Solo cachea los archivos de la app (red primero). Nunca toca las llamadas a la API.
-const CACHE = 'velador-v34';
+const CACHE = 'velador-v35';
 const ARCHIVOS = ['./', 'index.html', 'styles.css?v=25', 'logica.js?v=25', 'nieve.js?v=25', 'bichos.js?v=25', 'app.js?v=25', 'manifest-v2.webmanifest', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-luna-192.png', 'icon-luna-512.png', 'icon-luna-maskable.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(u => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks =>
