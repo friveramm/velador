@@ -443,6 +443,14 @@ $('#sugerir').onclick = abrirSugerencia;
 $('#sugerencia-otra').onclick = () => { actual = (actual + 1) % sugeridas.length; pintarSugerencia(); };
 $('#abrir-historial').onclick = abrirHistorial;
 $('#buscar').oninput = pintar;
+// El encabezado se oculta al bajar y reaparece al subir, para dejar sitio a la lista.
+let ultimoY = 0;
+addEventListener('scroll', () => {
+  const h = $('header'), y = scrollY, baja = y > ultimoY + 6, sube = y < ultimoY - 6;
+  if (baja && y > h.offsetHeight && document.activeElement !== $('#buscar')) { h.classList.add('oculto'); h.inert = true; }
+  else if (sube || y <= 0) { h.classList.remove('oculto'); h.inert = false; }
+  if (baja || sube) ultimoY = y;
+}, { passive: true });
 document.querySelectorAll('[data-selector]').forEach(b => b.onclick = () => abrirSelector(b.dataset.selector));
 $('#actualizar').onclick = cargar;
 addEventListener('online', () => cfg && cargar());
