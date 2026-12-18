@@ -2,7 +2,5 @@
   <rect width="256" height="256" rx="60" fill="#7a2a3e"/>
   <mask id="m"><rect width="256" height="256" fill="#fff"/><circle cx="180" cy="88" r="72" fill="#000"/></mask>
   <circle cx="120" cy="134" r="94" fill="#fbeef0" mask="url(#m)"/>
-  <path d="M62 138q17 19 34 0" fill="none" stroke="#7a2a3e" stroke-width="9" stroke-linecap="round"/>
-  <ellipse cx="91" cy="176" rx="21" ry="12" fill="#eda5b3"/>
-  <path d="M186 48q7 29 36 36-29 7-36 36-7-29-36-36 29-7 36-36z" fill="#a8e6da"/>
+  <g transform="translate(186 84) scale(1.25) translate(-186 -84)"><path d="M186 48q7 29 36 36-29 7-36 36-7-29-36-36 29-7 36-36z" fill="#a8e6da"/></g>
 </svg>

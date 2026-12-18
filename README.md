@@ -39,6 +39,10 @@ node --test test/*.test.js
 
 Cubren la API (`test/api.test.js`) y la lógica de sugerencias e historial de la aplicación (`test/logica.test.js`).
 
+## Íconos
+
+Los íconos de `docs/` (`favicon.svg`, `favicon.ico` y los PNG de la PWA) se generan con `node dev/iconos.mjs`, que renderiza cada tamaño con Chrome o Chromium (`CHROME=ruta` indica otro ejecutable). El favicon usa una versión simplificada, sin la cara, para que se lea a 16 px.
+
 ## Instalación
 
 Requiere una cuenta de Google y [clasp](https://github.com/google/clasp).
@@ -64,7 +68,7 @@ Dos filas corresponden al mismo título cuando coinciden en título y año, en e
 
 - `docs/`: la PWA (HTML, CSS y JavaScript). Se publica con GitHub Pages.
 - `api/`: el script de Apps Script que lee y actualiza las hojas.
-- `dev/`: un servidor local con datos de ejemplo.
+- `dev/`: un servidor local con datos de ejemplo (`server.mjs`) y el generador de íconos (`iconos.mjs`).
 - `test/`: las pruebas de la API y de la lógica de la aplicación.
 
 ## Seguridad y privacidad

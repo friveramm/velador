@@ -37,7 +37,7 @@ const ctx = vm.createContext({
   ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
 });
 vm.runInContext(readFileSync(join(raiz, 'api/Codigo.js'), 'utf8'), ctx);
-const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const puerto = process.env.PORT || 5173;
 http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api') {
