@@ -7,8 +7,9 @@ const leerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catc
 let cfg = leerJSON('velador:config');
 let fuente = localStorage.getItem('velador:fuente') === 'libros' ? 'libros' : 'peliculas';
 let filtro = 'todos';
+let ordenHoja = localStorage.getItem('velador:orden') === 'hoja'; // false: alfabético
 let elegido = { categoria: '', persona: '' };
-let items = [];
+let items = [], secciones = [];
 let cola = leerJSON('velador:cola') || [];   // cambios aún no confirmados por la API, en orden
 let subiendo = false, errorSync = '', errorCarga = '';
 let deshacer = null, relojAviso, opAviso = null;
@@ -59,7 +60,7 @@ const plano = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').repla
 
 // lo que se ve = último estado conocido del Sheet + cambios en cola
 function vista() {
-  return items.map(base => {
+  const lista = items.map(base => {
     const i = { ...base, pendiente: false };
     for (const op of cola) {
       if (op.fuente !== fuente || op.clave !== i.clave) continue;
@@ -70,7 +71,8 @@ function vista() {
       i.visto = op.visto;
     }
     return i;
-  }).sort((a, b) => orden.compare(a.titulo, b.titulo));
+  });
+  return lista.sort((a, b) => orden.compare(a.titulo, b.titulo));
 }
 
 // Las categorías que se muestran: todas menos la que repite al autor o director.
@@ -105,10 +107,27 @@ function pintarSelectores() {
 function abrirSelector(tipo) {
   const d = $('#selector'), campo = d.querySelector('input'), caja = d.querySelector('.opciones');
   const nombres = nombresDe(tipo), s = SELECTORES[tipo];
+  // En las categorías cada opción muestra cuánto va, para ver cuál está más cerca de completarse.
+  const avance = new Map();
+  if (tipo === 'categoria') for (const i of vista()) for (const v of s.valores(i)) {
+    const a = avance.get(plano(v)) || avance.set(plano(v), { hechos: 0, total: 0 }).get(plano(v));
+    a.total++;
+    if (i.visto) a.hechos++;
+  }
   const opcion = (texto, valor) => {
-    const b = document.createElement('button');
+    const b = document.createElement('button'), a = avance.get(plano(valor));
     b.type = 'button';
-    b.textContent = texto;
+    if (a) {
+      const nombre = document.createElement('span'), cuenta = document.createElement('span'), pista = document.createElement('span'), barra = document.createElement('i');
+      nombre.textContent = texto;
+      cuenta.className = 'cuenta';
+      cuenta.textContent = `${a.hechos} de ${a.total}`;
+      pista.className = 'pista';
+      barra.style.width = `${a.hechos / a.total * 100}%`;
+      pista.append(barra);
+      b.classList.add('con-avance');
+      b.append(nombre, cuenta, pista);
+    } else b.textContent = texto;
     b.classList.toggle('activo', valor === elegido[tipo]);
     b.onclick = () => { elegido[tipo] = valor; d.close(); pintar(); scrollTo(0, 0); };
     return b;
@@ -138,6 +157,7 @@ function abrirSelector(tipo) {
 function estado() {
   const n = cola.length, partes = [];
   if (n) partes.push(n === 1 ? '1 cambio por subir' : `${n} cambios por subir`);
+  if (ordenHoja && items.length && !secciones.length) partes.push('la API no envía el orden de la hoja: redespliégala');
   if (errorSync || errorCarga) partes.push(errorSync || errorCarga);
   $('#estado').textContent = partes.join(' · ');
 }
@@ -145,6 +165,8 @@ function estado() {
 function pintar() {
   document.body.dataset.fuente = fuente;
   $('#filtro-vistos').textContent = TEXTOS[fuente].vistos;
+  $('#orden').textContent = ordenHoja ? 'hoja' : 'A–Z';
+  $('#orden').setAttribute('aria-label', ordenHoja ? 'orden como en la hoja; cambiar a alfabético' : 'orden alfabético; cambiar al orden de la hoja');
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('activo', b.dataset.tab === fuente));
   document.querySelectorAll('[data-filtro]').forEach(b => b.classList.toggle('activo', b.dataset.filtro === filtro));
   const todos = vista();
@@ -161,7 +183,8 @@ function pintar() {
     palabras.every(p => plano([i.titulo, i.autor, i.anio, ...i.categorias].join(' ')).includes(p)));
 
   const lista = $('#lista');
-  lista.replaceChildren(...visibles.map(i => {
+  const porSeccion = ordenHoja && secciones.length;
+  const fila = i => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.setAttribute('aria-pressed', i.visto);
     b.innerHTML = '<span class="check"></span><span class="info"><span class="titulo"></span><span class="meta"></span><span class="categorias"></span></span>';
@@ -169,12 +192,24 @@ function pintar() {
     b.querySelector('.meta').textContent = [i.autor, i.anio,
       i.fecha && new Date(i.fecha).toLocaleDateString('es-CL'),
       i.pendiente && 'pendiente de subir'].filter(Boolean).join(' · ');
-    // La categoría se omite cuando repite al autor o director.
-    b.querySelector('.categorias').textContent = categoriasDe(i).join(' · ');
+    // La categoría se omite cuando repite al autor o director; en el orden de la hoja ya la da el encabezado.
+    b.querySelector('.categorias').textContent = porSeccion ? '' : categoriasDe(i).join(' · ');
     b.onclick = () => confirmar(i);
     li.append(b);
     return li;
-  }));
+  };
+  if (porSeccion) {
+    const porClave = new Map(todos.map(i => [i.clave, i])), mostrados = new Set(visibles.map(i => i.clave));
+    lista.replaceChildren(...secciones.flatMap(s => {
+      const propios = s.claves.map(c => porClave.get(c)).filter(Boolean);
+      const shown = propios.filter(i => mostrados.has(i.clave));
+      if (!shown.length) return [];
+      const h = document.createElement('li');
+      h.className = 'seccion';
+      h.textContent = s.nombre ? `${s.nombre} · ${propios.filter(i => i.visto).length} de ${propios.length}` : '';
+      return [h, ...shown.map(fila)];
+    }));
+  } else lista.replaceChildren(...visibles.map(fila));
   if (!visibles.length && todos.length) {
     const li = document.createElement('li');
     li.className = 'vacio'; li.textContent = 'nada por aquí';
@@ -186,6 +221,7 @@ let turno = 0;
 async function cargar() {
   const f = fuente, mio = ++turno;
   items = leerJSON('velador:items:' + f) || [];
+  secciones = leerJSON('velador:secciones:' + f) || [];
   pintar();
   await subir();
   for (const x of [f, f === 'libros' ? 'peliculas' : 'libros']) { // la otra también, para tenerla sin conexión
@@ -193,7 +229,8 @@ async function cargar() {
       const r = await api({ accion: 'listar' }, cfg, x);
       if (mio !== turno) return;
       localStorage.setItem('velador:items:' + x, JSON.stringify(r.items));
-      if (x === fuente) { items = r.items; errorCarga = ''; }
+      localStorage.setItem('velador:secciones:' + x, JSON.stringify(r.secciones || []));
+      if (x === fuente) { items = r.items; secciones = r.secciones || []; errorCarga = ''; }
     } catch (e) {
       if (mio !== turno) return;
       errorCarga = e.message;
@@ -235,7 +272,7 @@ async function subir() {
           if (cola.some(x => x.id === opAviso)) avisar(textoDe(cola.find(x => x.id === opAviso), 'aún no llega a tu Sheet, se va a reintentar'), !!deshacer);
           break;
         }
-        errorSync = `no se pudo marcar "${op.titulo}": ${e.message}`;
+        errorSync = `no se pudo guardar "${op.titulo}": ${e.message}`;
         avisar(textoDe(op, 'no se guardó en tu Sheet'), false);
       }
       cola = cola.filter(x => x.id !== op.id);
@@ -306,6 +343,65 @@ function cambiar(item) {
   avisar(navigator.onLine ? 'guardando en tu Sheet…' : textoDe(op, 'sin conexión, se subirá después'), true);
 }
 
+let sugeridas = [], actual = 0;
+function pintarSugerencia() {
+  const d = $('#sugerencia'), s = sugeridas[actual], hay = !!s;
+  d.querySelector('.pregunta').textContent = hay ? 'podría ser' : '';
+  d.querySelector('h2').textContent = hay ? s.item.titulo : 'nada por sugerir';
+  d.querySelector('.detalle').textContent = hay ? [s.item.autor, s.item.anio].filter(Boolean).join(' · ') : 'no quedan pendientes con estos filtros';
+  d.querySelector('.seccion-sugerida').textContent = hay && s.seccion && s.seccion.nombre ? `${s.seccion.nombre} · ${s.seccion.hechos} de ${s.seccion.total}` : '';
+  $('#sugerencia-marcar').hidden = !hay;
+  $('#sugerencia-marcar').textContent = TEXTOS[fuente].si;
+  $('#sugerencia-otra').hidden = sugeridas.length < 2;
+}
+
+// Sugiere el siguiente pendiente (ver `sugerencias` en logica.js) respetando la categoría y la persona elegidas.
+function abrirSugerencia() {
+  const d = $('#sugerencia');
+  if (d.open) return;
+  const cumple = i => Object.entries(elegido).every(([t, v]) => !v || SELECTORES[t].valores(i).some(x => plano(x) === plano(v)));
+  sugeridas = logica.sugerencias(vista(), secciones, cumple);
+  actual = 0;
+  pintarSugerencia();
+  d.returnValue = '';
+  d.onclose = () => { if (d.returnValue === 'marcar' && sugeridas[actual]) confirmar(sugeridas[actual].item); };
+  d.showModal();
+}
+
+function abrirHistorial() {
+  const d = $('#historial');
+  if (d.open) return;
+  const h = logica.historial(vista()), t = TEXTOS[fuente];
+  const fmt = n => n.toLocaleString('es-CL', { maximumFractionDigits: 1 });
+  $('#historial-resumen').textContent = h.total
+    ? [`${h.esteAnio} ${h.esteAnio === 1 ? t.marcado : t.vistos} en ${h.anio}`, `${h.total} en total`, h.ritmo && `${fmt(h.ritmo)} al mes`].filter(Boolean).join(' · ')
+    : `todavía no has marcado nada como ${t.marcado}`;
+  const tope = Math.max(1, ...h.meses.map(m => m.n));
+  $('#historial-meses').replaceChildren(...h.meses.map(m => {
+    const fila = document.createElement('div'), pista = document.createElement('span'), barra = document.createElement('i');
+    fila.className = 'mes';
+    pista.className = 'pista';
+    barra.style.width = `${m.n / tope * 100}%`;
+    pista.append(barra);
+    const cuenta = document.createElement('b');
+    cuenta.textContent = m.n;
+    fila.append(Object.assign(document.createElement('span'), { textContent: `${m.etiqueta} ${String(m.anio).slice(2)}` }), pista, cuenta);
+    return fila;
+  }));
+  $('#historial-recientes').replaceChildren(...h.recientes.map(i => {
+    const li = document.createElement('li'), titulo = document.createElement('span'), fecha = document.createElement('span');
+    titulo.textContent = i.titulo;
+    fecha.className = 'meta';
+    fecha.textContent = new Date(i.fecha).toLocaleDateString('es-CL');
+    li.append(titulo, fecha);
+    return li;
+  }));
+  $('#historial-nota').textContent = h.sinFecha
+    ? `${h.sinFecha} ${h.sinFecha === 1 ? 'marcado sin fecha no entra' : 'marcados sin fecha no entran'} en los meses ni en el ritmo`
+    : '';
+  d.showModal();
+}
+
 function mostrar() {
   $('#config').hidden = !!cfg;
   $('#app').hidden = !cfg;
@@ -335,6 +431,14 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   cargar();
 });
 document.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => { filtro = b.dataset.filtro; pintar(); });
+$('#orden').onclick = () => {
+  ordenHoja = !ordenHoja;
+  localStorage.setItem('velador:orden', ordenHoja ? 'hoja' : 'az');
+  pintar();
+};
+$('#sugerir').onclick = abrirSugerencia;
+$('#sugerencia-otra').onclick = () => { actual = (actual + 1) % sugeridas.length; pintarSugerencia(); };
+$('#abrir-historial').onclick = abrirHistorial;
 $('#buscar').oninput = pintar;
 document.querySelectorAll('[data-selector]').forEach(b => b.onclick = () => abrirSelector(b.dataset.selector));
 $('#actualizar').onclick = cargar;

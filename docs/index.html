@@ -10,8 +10,9 @@
   <link rel="manifest" href="manifest-v2.webmanifest">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script src="logica.js?v=8" defer></script>
+  <script src="app.js?v=8" defer></script>
 </head>
 <body data-fuente="peliculas">
   <section id="config" hidden>
@@ -28,21 +29,23 @@
   <main id="app" hidden>
     <a class="saltar" href="#lista">Saltar al contenido</a>
     <header>
+      <button class="abrir-sugerencia" id="sugerir" aria-label="¿qué sigo?"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.4 8.6-2 4.8-4.8 2 2-4.8z"/></svg></button>
       <button class="abrir-menu" popovertarget="menu" aria-label="más opciones"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       <h1 class="marca">velador <svg class="luna" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z"/></svg></h1>
       <nav>
         <button data-tab="peliculas">películas</button>
         <button data-tab="libros">libros</button>
       </nav>
-      <div class="progreso">
-        <progress id="barra" max="1" value="0" aria-label="avance"></progress>
+      <button class="progreso" id="abrir-historial" aria-label="ver historial">
+        <progress id="barra" max="1" value="0" aria-hidden="true"></progress>
         <span id="avance"></span>
-      </div>
+      </button>
       <input id="buscar" type="search" placeholder="buscar…" autocomplete="off" spellcheck="false" aria-label="buscar">
       <div class="filtros">
         <button data-filtro="todos">todo</button>
         <button data-filtro="pendientes">pendientes</button>
         <button data-filtro="vistos" id="filtro-vistos">vistas</button>
+        <button id="orden" class="orden"></button>
       </div>
       <div class="selectores">
         <button data-selector="categoria" aria-haspopup="dialog"></button>
@@ -67,6 +70,29 @@
         <button value="si" id="confirmar-si"></button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="sugerencia" aria-labelledby="sugerencia-titulo">
+    <form method="dialog">
+      <p class="pregunta"></p>
+      <h2 id="sugerencia-titulo"></h2>
+      <p class="detalle"></p>
+      <p class="detalle seccion-sugerida"></p>
+      <div class="acciones">
+        <button type="button" id="sugerencia-otra">otra</button>
+        <button value="marcar" id="sugerencia-marcar"></button>
+      </div>
+      <button value="no" class="cerrar">cerrar</button>
+    </form>
+  </dialog>
+
+  <dialog id="historial" aria-labelledby="historial-titulo">
+    <h2 id="historial-titulo">historial</h2>
+    <p class="detalle" id="historial-resumen"></p>
+    <div id="historial-meses"></div>
+    <ul id="historial-recientes"></ul>
+    <p class="detalle" id="historial-nota"></p>
+    <form method="dialog"><button>cerrar</button></form>
   </dialog>
 
   <dialog id="selector" aria-labelledby="selector-titulo">
