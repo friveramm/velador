@@ -14,7 +14,8 @@ let cola = leerJSON('velador:cola') || [];   // cambios aún no confirmados por 
 let subiendo = false, errorSync = '', errorCarga = '';
 let deshacer = null, relojAviso, opAviso = null;
 let recien = null, relojRecien;
-let recomendada = null;   // clave del último título sugerido, resaltado en la lista mientras siga pendiente   // clave recién marcada (unos instantes), para animar solo esa fila
+let recomendada = null;   // clave de la primera sugerencia, resaltada en la lista; se recalcula con cada cambio
+// clave recién marcada (unos instantes), para animar solo esa fila
 
 function avisar(texto, conDeshacer) {
   const span = $('#aviso span'), visible = !$('#aviso').hidden && span.textContent !== texto;
@@ -114,6 +115,13 @@ function fijarItems(lista, secc) {
   nombres = Object.fromEntries(Object.entries(unicos).map(([t, m]) =>
     [t, [...m].map(([p, nombre]) => ({ nombre, plano: p })).sort((a, b) => orden.compare(a.nombre, b.nombre))]));
   base = [...items].sort((a, b) => orden.compare(a.titulo, b.titulo));
+  calcularRecomendada();
+}
+
+// Resalta en la lista la primera sugerencia, la misma que propone la brújula, sin tener que abrirla.
+function calcularRecomendada() {
+  const primera = logica.sugerencias(vista(), secciones, filtroSelectores())[0];
+  recomendada = primera ? primera.item.clave : null;
 }
 
 // Predicado de la categoría y el director o autor elegidos (si hay), con O(1) por título.
@@ -161,7 +169,7 @@ function abrirSelector(tipo) {
       b.append(nombre, cuenta, pista);
     } else b.textContent = texto;
     b.classList.toggle('activo', valor === elegido[tipo]);
-    b.onclick = () => { elegido[tipo] = valor; d.close(); reiniciar(); pintar(); scrollTo(0, 0); };
+    b.onclick = () => { elegido[tipo] = valor; d.close(); reiniciar(); calcularRecomendada(); pintar(); scrollTo(0, 0); };
     return b;
   };
   const listar = () => {
@@ -350,7 +358,6 @@ function repintar() {
 let turno = 0;
 async function cargar() {
   const f = fuente, mio = ++turno;
-  recomendada = localStorage.getItem('velador:recomendada:' + f);
   fijarItems(leerJSON('velador:items:' + f) || [], leerJSON('velador:secciones:' + f) || []);
   pintar();
   await subir();
@@ -427,6 +434,7 @@ function encolar(item, visto, fecha) {
     visto, fecha, momento: new Date().toISOString() };
   cola.push(op);
   guardarCola();
+  calcularRecomendada();
   errorSync = '';
   opAviso = op.id;
   pintar();
@@ -467,20 +475,15 @@ function cambiar(item) {
     clearTimeout(relojRecien);
     relojRecien = setTimeout(() => { recien = null; }, 700);
   }
-  const eraRecomendada = !item.visto && item.clave === recomendada;
   const op = encolar(item, !item.visto);
-  if (eraRecomendada) {   // al marcar la destacada, pasa a destacarse la siguiente sugerencia
-    const sig = logica.sugerencias(vista(), secciones, filtroSelectores())[0];
-    if (sig) recomendar(sig.item.clave);
-  }
   deshacer = () => {
     deshacer = null;
-    if (eraRecomendada) recomendar(item.clave);
     $('#aviso').hidden = true;
     const enCola = cola.find(x => x.id === op.id);
     if (enCola && !enCola.intentado) {   // nunca salió del teléfono: basta con quitarlo
       cola = cola.filter(x => x.id !== op.id);
       guardarCola();
+      calcularRecomendada();
       pintar();
     } else {
       encolar(item, antes.visto, antes.fecha);
@@ -491,11 +494,10 @@ function cambiar(item) {
 }
 
 let sugeridas = [], actual = 0;
-// La sugerencia mostrada queda resaltada en la lista (y recordada) hasta que se marque o llegue otra.
+// Al pasar a otra sugerencia en la brújula, la lista resalta la que se muestra.
 function recomendar(clave) {
   if (recomendada === clave) return;
   recomendada = clave;
-  localStorage.setItem('velador:recomendada:' + fuente, clave);
   pintar();
 }
 

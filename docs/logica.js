@@ -4,8 +4,8 @@
 
   // Orden de sugerencias: se parte de la categoría donde se marcó algo más recientemente (según la fecha de lo
   // terminado) y se sigue por las categorías siguientes en el orden de la hoja, volviendo al principio al llegar
-  // al final. Sin fechas, se parte de la primera categoría. En la categoría de partida se propone el pendiente que
-  // sigue al último terminado (con vuelta al principio); en las demás, los pendientes desde el principio.
+  // al final. Sin fechas, se parte de la primera categoría. Dentro de cada categoría los pendientes salen en el
+  // orden de la hoja, así que un título que se saltó al marcar otro más adelante sigue siendo el siguiente.
   // `sirve` filtra los candidatos. Sin secciones (API sin actualizar) se ordenan por título.
   function sugerencias(items, secciones, sirve = () => true) {
     const pendientes = items.filter(i => !i.visto && sirve(i));
@@ -16,18 +16,17 @@
     const tiempo = i => i.visto && i.fecha ? new Date(i.fecha).getTime() : NaN;
     const datos = secciones.map(s => {
       const propios = s.claves.map(c => porClave.get(c)).filter(Boolean);
-      return { nombre: s.nombre, propios, hechos: propios.filter(i => i.visto).length, total: propios.length, ultimo: -1, reciente: -Infinity };
+      return { nombre: s.nombre, propios, hechos: propios.filter(i => i.visto).length, total: propios.length, reciente: -Infinity };
     }).filter(d => d.total);
     let inicio = 0, mejor = -Infinity;
-    datos.forEach((d, n) => d.propios.forEach((i, k) => {
-      if (tiempo(i) > d.reciente) { d.reciente = tiempo(i); d.ultimo = k; }
+    datos.forEach((d, n) => d.propios.forEach(i => {
+      if (tiempo(i) > d.reciente) d.reciente = tiempo(i);
       if (d.reciente > mejor) { mejor = d.reciente; inicio = n; }
     }));
     const vistas = new Set(), salida = [];
     for (let k = 0; k < datos.length; k++) {
       const d = datos[(inicio + k) % datos.length];
-      const desde = k === 0 ? d.ultimo + 1 : 0;
-      for (const i of [...d.propios.slice(desde), ...d.propios.slice(0, desde)]) {
+      for (const i of d.propios) {
         if (i.visto || !sirve(i) || vistas.has(i.clave)) continue;
         vistas.add(i.clave);
         salida.push({ item: i, seccion: { nombre: d.nombre, hechos: d.hechos, total: d.total } });

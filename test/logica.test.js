@@ -6,7 +6,7 @@ const it = (clave, visto, fecha = null, extra = {}) => ({ clave, titulo: clave.t
 const f = (a, m, d) => new Date(a, m - 1, d, 12).toISOString();
 const claves = r => r.map(x => x.item.clave);
 
-test('sugerencias: parte de la categoría con lo terminado más reciente, después del último terminado', () => {
+test('sugerencias: parte de la categoría con lo terminado más reciente', () => {
   const items = [
     it('a1', true, f(2026, 12, 1)), it('a2', false),
     it('b1', true, f(2026, 12, 10)), it('b2', true, f(2026, 11, 1)), it('b3', false), it('b4', false),
@@ -36,7 +36,11 @@ test('sugerencias: sin fechas parte de la primera categoría de la hoja', () => 
   const items = [it('a1', true), it('a2', false), it('b1', false)];
   assert.deepEqual(claves(sugerencias(items, [{ nombre: 'A', claves: ['a1', 'a2'] }, { nombre: 'B', claves: ['b1'] }])), ['a2', 'b1']);
 });
-test('sugerencias: al llegar al final de la categoría vuelve a los pendientes del principio', () => {
+test('sugerencias: un título saltado al marcar otro más adelante sigue siendo el siguiente', () => {
+  const items = [it('a1', true, f(2026, 12, 1)), it('a2', false), it('a3', true, f(2026, 12, 5)), it('a4', false), it('a5', false)];
+  assert.deepEqual(claves(sugerencias(items, [{ nombre: 'A', claves: ['a1', 'a2', 'a3', 'a4', 'a5'] }])), ['a2', 'a4', 'a5']);
+});
+test('sugerencias: si lo último terminado está al final de la categoría, vuelve a los pendientes del principio', () => {
   const items = [it('a1', false), it('a2', true, f(2026, 12, 1)), it('a3', true, f(2026, 12, 5))];
   assert.deepEqual(claves(sugerencias(items, [{ nombre: 'A', claves: ['a1', 'a2', 'a3'] }])), ['a1']);
 });
