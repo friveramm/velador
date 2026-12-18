@@ -4,6 +4,7 @@ velador es una aplicación web para llevar la cuenta de películas vistas y libr
 
 Permite buscar y filtrar por categoría, director o autor, ordenar alfabéticamente o verlos agrupados por categoría como están en la hoja, y marcar cada título con su fecha. Si un título aparece en varias categorías, se marca en todas. - **Qué sigo** (brújula, arriba a la izquierda): sugiere el siguiente pendiente. Parte de la categoría donde se marcó algo más recientemente según la fecha y propone el título que sigue al último marcado; si ya no queda nada ahí, pasa a la categoría siguiente en el orden de la hoja, con vuelta al principio. Respeta la categoría y el director o autor elegidos. «otra» muestra la siguiente sugerencia y «marcar» abre la confirmación para marcarla.
 - **Historial** (tocar la barra de avance): lo terminado este año y en total, el recuento de los últimos 12 meses, el ritmo mensual (terminados en esos meses divididos entre los meses transcurridos desde el primero con fecha, hasta 12) y los últimos terminados. Los marcados sin fecha no entran en los meses ni en el ritmo.
+- **Barra de avance**: sigue la categoría y el director o autor elegidos, no solo el total.
 - **Avance por categoría**: el selector de categoría muestra, junto a cada una, cuántos van («3 de 9») y una barra.
 
 Sin conexión, los cambios quedan guardados en el dispositivo y se envían cuando la aplicación vuelve a tener internet.

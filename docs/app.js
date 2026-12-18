@@ -87,6 +87,9 @@ const SELECTORES = {
   persona:   { valores: personasDe, nombre: () => TEXTOS[fuente].persona, todas: () => TEXTOS[fuente].todasPersonas },
 };
 
+// Cumple la categoría y el director o autor elegidos (si hay).
+const cumpleSelectores = i => Object.entries(elegido).every(([t, v]) => !v || SELECTORES[t].valores(i).some(x => plano(x) === plano(v)));
+
 function nombresDe(tipo) {
   const unicos = new Map();
   for (const i of items) for (const v of SELECTORES[tipo].valores(i)) if (!unicos.has(plano(v))) unicos.set(plano(v), v);
@@ -170,16 +173,17 @@ function pintar() {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('activo', b.dataset.tab === fuente));
   document.querySelectorAll('[data-filtro]').forEach(b => b.classList.toggle('activo', b.dataset.filtro === filtro));
   const todos = vista();
-  const hechos = todos.filter(i => i.visto).length;
-  $('#avance').textContent = todos.length ? `${hechos} de ${todos.length}` : '';
-  $('#barra').value = todos.length ? hechos / todos.length : 0;
+  const alcance = todos.filter(cumpleSelectores);   // el avance sigue la categoría y el director o autor elegidos
+  const hechos = alcance.filter(i => i.visto).length;
+  $('#avance').textContent = alcance.length ? `${hechos} de ${alcance.length}` : '';
+  $('#barra').value = alcance.length ? hechos / alcance.length : 0;
   estado();
   pintarSelectores();
 
   const palabras = plano($('#buscar').value).split(/\s+/).filter(Boolean);
   const visibles = todos.filter(i =>
     (filtro === 'todos' || i.visto === (filtro === 'vistos')) &&
-    Object.entries(elegido).every(([t, v]) => !v || SELECTORES[t].valores(i).some(x => plano(x) === plano(v))) &&
+    cumpleSelectores(i) &&
     palabras.every(p => plano([i.titulo, i.autor, i.anio, ...i.categorias].join(' ')).includes(p)));
 
   const lista = $('#lista');
@@ -359,8 +363,7 @@ function pintarSugerencia() {
 function abrirSugerencia() {
   const d = $('#sugerencia');
   if (d.open) return;
-  const cumple = i => Object.entries(elegido).every(([t, v]) => !v || SELECTORES[t].valores(i).some(x => plano(x) === plano(v)));
-  sugeridas = logica.sugerencias(vista(), secciones, cumple);
+  sugeridas = logica.sugerencias(vista(), secciones, cumpleSelectores);
   actual = 0;
   pintarSugerencia();
   d.returnValue = '';
